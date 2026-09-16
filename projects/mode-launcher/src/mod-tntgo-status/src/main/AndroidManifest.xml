@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ★★★★ MOD：TNT GO **状态卡片**（任务 AU · 三合一）—— 亮度 ＋ 电量 ＋ 网络 → 单一悬浮窗。
+
+  契约定义在 `:app` 的 `com.shware.mode.mod.ModContract`（**故意不共享代码**）。
+
+  ## ⚠️⚠️⚠️ 本文件是**两个**旧 manifest 的合并体，改动前必须知道三件事
+
+  | # | 事 | 为什么 |
+  | ① | ★ **只有 `TntgoBatteryService` 申报 `MOD_ID`** | `ModRegistry` 是按 `<service>` 扫的 ⇒ 两个服务都申报就会**发现两个 mod**：<br/>面板出现两张功能重复的瓷贴，而且 `on:<MOD_ID>` 开关状态**分裂成两份** |
+  | ② | ★★ **MOD_ID 只能是 `tntgo.status`** | 旧值 `tntgo.battery` / `tntgo.brightness` 改名的**代价是开关状态要迁移**：<br/>`mode_mods.xml` 用 `on:<MOD_ID>` 存值，改名 ⇒ 新 id **查不到** ⇒ 回落到<br/>`MOD_ENABLED_BY_DEFAULT=false` ⇒ ★ **功能装了却是关的，用户不知情**。<br/>⇒ 由 `TntgoConfig.migrateLegacy()/adoptEnableState()` 在启动时补写（见 AU4）。 |
+  | ③ | ★★ **`android:process` 只能是【一个】** | `LayerManager.kt:13`：每个 mod 在自己进程里 `addView`，宿主碰不到别人的 Window。<br/>⇒ 单窗的**唯一**实现路径 ＝ 一个进程持窗 ⇒ 两个服务都必须写 `:mod_tntgostatus`。 |
+
+  （★ 上面三行分隔用【单】减号 —— XML 注释里连续两个减号会让整个 manifest 解析失败。）
+
+  ## ★ 合并进来的所有权限/能力（两条都不能少）
+
+  | 来自 | 项 | 少了会怎样 |
+  | 电量 | `usb.host` feature ＋ `SYSTEM_ALERT_WINDOW` appop | 连不上 TNT GO ／ 窗口加得上但**永远不显示** |
+  | 亮度 | `BIND_ACCESSIBILITY_SERVICE` 的那个 `<service>` | 亮度键**没人接**（系统只弹「暂不支持该设备的亮度调节」） |
+  | 新增 | `ACCESS_NETWORK_STATE` | 见下（三态设计） |
+
+  ## ⚠️ 装完之后【三步 adb 干不了】的手动授权
+
+  1. ★ **手机管理 → 权限管理 → TNT GO 状态 → 悬浮窗**（Smartisan 的第二道门）
+  2. ★ **设置 → 无障碍 → TNT GO 状态** 打开（`AccessibilityService` 只能人手启用）
+     —— ★★ **本次是【重新授权】**：无障碍组件名从 `.brightness.KeyFilterService`
+        改成了 `.KeyFilterService`（包名变了）⇒ 旧授权**必然失效**，必须重开一次。
+        用户 2026-09-16 已明确接受这个代价。
+  3. 首次还会弹一次「允许访问 USB 设备」——**建议勾「默认」**
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- TNT GO 的 CDC-ACM 串口挂在 USB 主机总线上 -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="true" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      画在 TNT 屏上要这个（appop，装完之后用 adb 授一次）：
+             adb shell appops set com.shware.mode SYSTEM_ALERT_WINDOW allow
+
+      ★ 粒度是【包】不是进程 —— 全部 mod 与宿主共用同一个 APK `com.shware.mode`。
+      ⚠️ 旧亮度 manifest 的注释里写的是 `com.shware.mode.mod.brightness` ——
+         **那个包名根本不存在**（F6 修过电量侧同一个错），这里已纠正。
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!--
+      ★★ AU 新增 —— 卡片「网络」那一行要显示**连接状态**（Wi-Fi / 5G / 4G / 无连接 / 未知）。
+
+      ⚠️ **少了它，`ConnectivityManager.activeNetwork` 会给 `null`** ——
+         与"真的断网"**返回值完全一样**。⇒ 若把两者混成一个「无连接」，
+         就会把**自己的权限缺失**说成**用户的网断了**（用户会去重启路由器）。
+         ⇒ `NetStatus.kt` 因此做成**三态** `CONNECTED` / `NONE` / `UNKNOWN`。
+
+      ★ `normal` 级权限：**安装即授予，没有弹窗**。
+      ★ 只读连接**类型**；SSID 需要定位权限，**本卡片不取**（AU 计划 §3.3 已裁决）。
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="true"
+        android:label="TNT GO 状态"
+        android:supportsRtl="true">
+
+        <!-- ================= ① 契约服务：宿主发现 / 启停的就是它 =================
+             ★★ 它是**唯一的窗口 owner**（H2）—— 单窗全靠这一条。 -->
+        <service
+            android:name=".TntgoBatteryService"
+            android:process=":mod_tntgostatus"
+            android:exported="true"
+            android:label="TNT GO 状态"
+            android:foregroundServiceType="specialUse">
+
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="MODE launcher mod: TNT GO status card overlay" />
+
+            <!-- ① 锚点 action -->
+            <intent-filter>
+                <action android:name="com.shware.mode.action.MOD" />
+            </intent-filter>
+
+            <!-- ② 申报信息 -->
+            <meta-data android:name="com.shware.mode.MOD_API"    android:value="1" />
+            <!-- ★★★ 合并后的唯一 ID（旧：tntgo.battery / tntgo.brightness） -->
+            <meta-data android:name="com.shware.mode.MOD_ID"     android:value="tntgo.status" />
+            <meta-data android:name="com.shware.mode.MOD_NAME"   android:value="TNT GO 状态" />
+            <meta-data android:name="com.shware.mode.MOD_DESC"   android:value="TNT 屏上常驻：双电量 ＋ 亮度 ＋ 网络（需手动开无障碍）" />
+            <meta-data android:name="com.shware.mode.MOD_TARGET" android:value="tnt" />
+            <!--
+              ★★★ 任务 AQ：从 `none` 改成 **`self`** —— 用户要求「可以被长按点亮和拖动」。
+
+              `none` : `FLAG_NOT_TOUCHABLE` ⇒ 整块矩形穿透，**收不到任何触摸** ⇒ 拖不动
+              `self` : `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL` ⇒ **只吃自己矩形内**的点击
+
+              ⚠️ **代价（用户 2026-09-14 §4 已明确接受）**：本 mod 的卡片是**常驻显示**的，
+              所以那块矩形会**一直吃点击**。
+              ★ 缓解手段就是**可拖动本身** —— 挡了就拖走；另外宿主图层管理页也能隐藏它。
+
+              ⚠️ XML 注释里**不能出现连续两个减号**（连表格分隔行也不行）——
+              这里原本写了 markdown 表格，直接让 manifest 解析失败。
+            -->
+            <meta-data android:name="com.shware.mode.MOD_TOUCH"  android:value="self" />
+            <!-- ★ 设置界面：**电量侧**那个（字号缩放 / 容量自学习 / 卡片位置复位） -->
+            <meta-data android:name="com.shware.mode.MOD_SETTINGS" android:value=".SettingsActivity" />
+            <!-- ★ 图形化 UI 用的可选申报（任务 AP）—— 不写也有合理默认 -->
+            <meta-data android:name="com.shware.mode.MOD_CATEGORY" android:value="display" />
+            <meta-data android:name="com.shware.mode.MOD_ORDER"    android:value="20" />
+            <meta-data android:name="com.shware.mode.MOD_ICON"     android:value="feat_battery" />
+            <!--
+              ★★★★ 申报「本组件依赖哪个无障碍服务」（任务 AP · 2026-09-14）。
+
+              为什么必须写：无障碍登记会被 `am force-stop <包名>` **整个抹掉**，
+              而本 mod 的服务**还在前台跑** ⇒ 界面状态点还是绿的、**可按键根本没人在听**
+              ⇒ ★ **功能静默失效，用户只能靠"感觉不对"发现**。2026-09-14 真实发生过。
+
+              ⚠️ **合并后这个值也变了**：`.brightness.KeyFilterService`
+                 → ★ **`.KeyFilterService`**（两模块并到一起，包名统一了）
+                 ⇒ 若忘了改，宿主会去查一个**不存在的组件**、永远判"门是关的"（误报）。
+
+              ⚠️ 值写 `.Xxx` 缩写或全限定名都行（与 `MOD_SETTINGS` 同一套约定）。
+            -->
+            <meta-data android:name="com.shware.mode.MOD_A11Y" android:value=".KeyFilterService" />
+            <meta-data android:name="com.shware.mode.MOD_ENABLED_BY_DEFAULT" android:value="false" />
+        </service>
+
+        <!-- ================= ② 亮度逻辑服务（★ 已不是 mod 契约） =================
+             ⚠️⚠️ **故意不带 `action.MOD` intent-filter、不带 `MOD_ID`**：
+               否则宿主会**发现两个 mod**（见文件头 ①）。
+             ⚠️⚠️ **也故意与 ① 同进程**（`:mod_tntgostatus`）：合并后它**不再自己开窗**，
+               而是把亮度值交给 ① 那张卡渲染 —— 这正是 H2 要求的形态。
+
+             ★ 当前状态：**AU3b 阶段它是"惰性"的** —— 契约摘掉后宿主不会拉起它。
+               由 AU5 让 ① 在启动时带上它（同进程直接持有，不走 IPC）。 -->
+        <service
+            android:name=".BrightnessModService"
+            android:process=":mod_tntgostatus"
+            android:exported="true"
+            android:label="TNT GO 亮度"
+            android:foregroundServiceType="specialUse">
+
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="MODE launcher mod: TNT GO brightness key handler" />
+        </service>
+
+        <!-- ================= ③ 按键过滤器：真正干活的那个 =================
+             它是【系统绑定】的，不依赖宿主是否拉起本 mod
+             ⇒ 只要在无障碍里启用了，插上键盘就能用。 -->
+        <service
+            android:name=".KeyFilterService"
+            android:process=":mod_tntgostatus"
+            android:exported="true"
+            android:label="@string/acc_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_keyfilter" />
+        </service>
+
+        <!-- ================= ④ 电量设置（MOD_SETTINGS 指向的就是它） =================
+             ⚠️ **必须带 `android:process=":mod_tntgostatus"`** —— 要与 Service 同进程，
+                否则读不到同一份 SharedPreferences（本 mod 刻意不依赖宿主的模块，
+                没有 IPC 通道；同进程是最省事也最可靠的做法）。 -->
+        <activity
+            android:name=".SettingsActivity"
+            android:process=":mod_tntgostatus"
+            android:exported="true"
+            android:label="TNT GO 状态 · 设置"
+            android:launchMode="singleTop" />
+
+        <!-- ================= ⑤ 亮度自检台（原亮度 mod 的设置页） =================
+             ★★★ **这个类【必须】改名** —— 合并前它也叫 `SettingsActivity`，
+                两个同名类在同一包内 ⇒ **编译期 `Redeclaration`**（已实测到这个错）。
+                ⇒ 改名为 `BrightnessSettingsActivity`。
+
+             ⚠️ 它当前**不在 `MOD_SETTINGS` 上**（那个位置只能有一个）。
+                AU7「设置界面合并」会把两套设置项并进同一个界面；
+                ★ 在那之前它**仍是可达的**（宿主没有入口，但 adb 能起），
+                  ⇒ 不会像"惰性服务"那样等于删掉。 -->
+        <activity
+            android:name=".BrightnessSettingsActivity"
+            android:process=":mod_tntgostatus"
+            android:exported="true"
+            android:label="TNT GO 状态 · 亮度自检台"
+            android:launchMode="singleTop" />
+
+    </application>
+
+</manifest>

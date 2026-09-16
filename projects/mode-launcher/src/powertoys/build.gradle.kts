@@ -96,9 +96,21 @@ dependencies {
     // ⇒ 要把它跑起来看效果，**临时**把下面这行加回本文件，看完再删：
     //      implementation(project(":mod-hello"))
     //    然后 `bash scripts/deploy.sh powertoys`
-    implementation(project(":mod-tntgo-battery"))
     implementation(project(":mod-perfmon"))
     implementation(project(":mod-livecaption"))
-    implementation(project(":mod-tntgo-brightness"))
     implementation(project(":mod-perfmode"))
+
+    // ★★★★ 任务 AU：三合一状态卡片（亮度 ＋ 电量 ＋ 网络 → **单一悬浮窗**）。
+    //
+    // ⚠️⚠️ 它**取代**了下面这两个（已从本文件移除，**不是**并列关系）：
+    //        implementation(project(":mod-tntgo-battery"))
+    //        implementation(project(":mod-tntgo-brightness"))
+    //
+    //   **为什么不能都留**：AU3b 把两个模块的源码**并在**了新模块里，
+    //   三个模块的类**同包同名**（`com.shware.mode.mod.tntgo.*`）⇒
+    //   同时依赖就是**重复类**：D8 会直接失败，或侥幸进包后
+    //   `TntgoBatteryService` 存在两份 ⇒ **两个窗**（正好毁掉本任务的目标）。
+    //
+    //   ★ 回退路见 `settings.gradle.kts` 里 `:mod-tntgo-status` 那段的说明。
+    implementation(project(":mod-tntgo-status"))
 }

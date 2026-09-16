@@ -235,7 +235,11 @@ class TntgoBatteryService : Service() {
     // ⚠️ `layerId` 必须和本模块 manifest 里的 `MOD_ID` **保持一致**。
     // ═══════════════════════════════════════════════════════════════════
 
-    private val layerId = "tntgo.battery"
+    // ★★★ AU3b 合并：由 `tntgo.battery` 改为 `tntgo.status`。
+    //   ⚠️⚠️ **忘改的后果是"隐藏按钮点了没反应"，而且不报任何错** ——
+    //      宿主 `LayerManager` 广播里带的 target 是 manifest 的 `MOD_ID`，
+    //      两边不一致 ⇒ `target != layerId` ⇒ 这条广播被**静默忽略**。
+    private val layerId = "tntgo.status"
     private var layerRx: android.content.BroadcastReceiver? = null
 
     private fun registerLayerControl() {
@@ -340,6 +344,19 @@ class TntgoBatteryService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // ★★★ AU4：**必须在任何 prefs 读之前**跑一次性迁移（H6：先读旧 → 写新 → 写成功才记 flag）。
+        //
+        // ⚠️ 放在 `startForegroundCompat()` **之前**是刻意的：
+        //    后者只依赖通知渠道（`NotificationManager`，不读 prefs），
+        //    而本句之后的 `capacity` / `bklProfile` 会**立刻读 prefs** ——
+        //    顺序反了就会读到"迁移前"的状态（表现为"位置/学习成果看起来丢了"，
+        //    其实只是**这一拍**读早了，下一拍又正常 —— 最难查的那种间歇）。
+        //
+        // ⚠️ `runCatching` 是**故意的**：迁移失败（磁盘满等）绝不能拖垮服务 ——
+        //    所有读都带 legacy 回退，所以"没迁成"仍能正常工作，只是慢一点。
+        runCatching { TntgoConfig.migrateLegacy(this) }
+            .onFailure { Log.w(TAG, "prefs 迁移异常（读走 legacy 回退，功能不受影响）：${it.message}") }
+
         startForegroundCompat()
 
         val fromLauncher = intent?.getIntExtra(C.EXTRA_DISPLAY_ID, -1) ?: -1

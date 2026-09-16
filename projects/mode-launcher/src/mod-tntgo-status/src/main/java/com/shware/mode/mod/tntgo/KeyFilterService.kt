@@ -1,4 +1,4 @@
-package com.shware.mode.mod.brightness
+package com.shware.mode.mod.tntgo
 
 import android.accessibilityservice.AccessibilityService
 import android.util.Log

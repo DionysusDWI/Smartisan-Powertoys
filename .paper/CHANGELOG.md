@@ -5,7 +5,122 @@
 
 ---
 
-## 2026-09-16（**v0.3.1 已作为公开正式 Release 上线** ＋ 纪律 ㊲（曲线重算的第二个洞）＋ G3／AR12d③ 真机取证）
+## 2026-09-16（任务 **AU3b ＋ AU4**：两模块**真正并成一个** ＋ **两个 prefs 迁移**）
+
+**更新**：[AU · 三合一状态卡片](plans/AU-三合一状态卡片.md) —— 计划书补 **§7**（AU4 的真数据与形态）、
+**§8**（AU3b 实测结果），§4 步骤表 AU2/AU3/AU3b 转 ✅，**§6 R4 被推翻并注明理由**。
+
+### ★★★ AU3b：`mod-tntgo-battery` ＋ `mod-tntgo-brightness` → `mod-tntgo-status`
+
+| # | 事 | 结果 |
+|---|---|---|
+| 1 | 搬 16 个源文件（battery 8 个同包纯移动／brightness 6 个改包名）＋ 2 个资源 | ✅ |
+| 2 | 写新模块 manifest（合并两套能力，**只有 1 个服务申报 `action.MOD`**） | ✅ |
+| 3 | **旧两个模块整棵树删除** | ✅ 见下"推翻 R4" |
+| 4 | `settings.gradle.kts` / `powertoys` 摘 `include`、换依赖 | ✅ `:powertoys:assembleDebug` **BUILD SUCCESSFUL** |
+
+**⚠️★ 推翻计划书 §6 风险 R4**：原文「旧模块**不删**，仅从 registry 摘掉 `MOD_ID`，留回退路」——
+两模块的类与新模块**同包同名**，继续 `include` ⇒ **重复类**（D8 失败，或侥幸进包后
+`TntgoBatteryService` **两份** ⇒ **两个窗**，正好毁掉本任务目标）。
+⇒ 回退路改由 `.backup/20260916_au3b_pre-move/` ＋ **git 历史**（`c943d98` 时两模块完好）承担。
+
+**★ 两处必须改、且漏改会静默失效的地方**：
+① 亮度设置页 `SettingsActivity` → **`BrightnessSettingsActivity`**（两个同名类 ⇒ `Redeclaration`，实测撞到）；
+② 两个服务里的 `layerId` → **`tntgo.status`**（与 manifest `MOD_ID` 不一致 ⇒
+宿主图层管理的**「隐藏」按钮静默失效**，不报任何错）。
+
+### ★★★ AU4：两个 prefs → 一个（**数据不能丢**）
+
+**先测真数据**（`run-as` 直读设备）：亮度 prefs **只有 `osd_x/osd_y`**；
+**容量学习台账（`cap.*`）与亮度台账（`bkl.*`）全在 `tntgo_battery.xml`**。
+
+**形态 = legacy 回退读 ＋ 新文件写**（⛔ 不是"复制" —— 台账是整串，复制会存两份）：
+读链 `tntgo_status` → `tntgo_battery` → ★ 旧亮度 `osd_x/osd_y`；写只写 `tntgo_status`；
+顺序 **先读旧 → 写新 → 写成功才记 flag**（H6）。
+
+**★★★★ 本轮最要紧的新发现**：**改 `MOD_ID` 会丢掉用户已开启的状态**。
+`app/.../mod/ModStore.kt:37` 用 **`on:<MOD_ID>`** 存开关 ⇒ `tntgo.status` 查不到 ⇒ 回落到
+`MOD_ENABLED_BY_DEFAULT=false` ⇒ ★ **功能装上了却是【关】的，且没有任何提示**。
+⇒ AU4 增加**开关采纳**（`on:tntgo.status = 旧 battery‖旧 brightness`；实测两者**都是 true**）。
+
+### 判据（全部可复跑，且守卫逐条反向验证有牙）
+
+| 工具 | 判据 | 结果 |
+|---|---|---|
+| `scripts/verify_mod_merge.py` | 24 条（源文件齐／无重复顶层类／旧模块移除／契约唯一／旧 MOD_ID 不在／**逐文件**类新鲜度） | ✅ 24/24 |
+| `scripts/_diag_apk_classes.py` | 产物侧（dex 类在／**旧包名 0 残留**／合并后 MOD_ID／**三处交叉一致** `manifest ≡ layerId ≡ TntgoConfig.MOD_ID`） | ✅ 全绿 |
+| `scripts/verify_prefs_migration.py` | 迁移（**用设备实测 prefs 跑**＋反例＋源码接线；`--teeth` 逐条摘守卫） | ✅ 全绿 ＋ 4/4 有牙 |
+
+★ **反向验证**：把 `BrightnessSettingsActivity` 改回 `SettingsActivity` ⇒ `Redeclaration` → **BUILD FAILED**；
+把 `layerId` 或 `TntgoConfig.MOD_ID` 改回旧值 ⇒ 判据**转红**。
+
+### ⚠️ 本轮**我自己的判据错**（全部"判据错而非代码错"，已写进计划书 §8.4／§8.5）
+
+① 在 `resources.arsc` 里找 `MOD_ID`（**找错产物** —— 它是 manifest 字符串，aapt 不为它生成资源 ID）；
+② 写"合并后 MOD_ID 列表**只有**它一个"（该写"**含**它且**不含**旧 id"）；
+③ `Get-ChildItem -Filter` 与 `Move-Item` 的**路径分隔符要求相反** ⇒ 旧文件没真删（留旧 = 后续重复类）；
+④ **又复现**了仓库里**早已写明**的坑：**XML 注释里不能有连续两个减号**（我照旧写了 markdown 表格分隔行）。
+
+---
+
+## 2026-09-16（任务 **AU 开工**：三合一状态卡片 —— 网络层落地 ＋ **一处产品缺陷被抓出**）
+
+**新增**：[AU · 三合一状态卡片](plans/AU-三合一状态卡片.md)（v1）—— 用户当日指示
+「推动 TNTGO亮度、电量、网络 三者向 **TNTGO状态卡片** 这一**单一悬浮窗**集成」。
+
+### 用户两项裁决（本轮）
+
+| # | 问题 | 裁决 |
+|---|---|---|
+| ① | 卡片上「网络」显示什么 | **连接状态 ＋ 实时网速（上下行分开各算速率）** |
+| ② | 「单一悬浮窗」怎么落地 | ★ **一次性做到底**：建 `tntgo.status`、旧 mod 改名（＝ AS3c/AS4），<br>**接受**"无障碍要手动重开一次"这个代价 |
+
+### ★★★ 一条新规定**推翻了计划书初版设计**
+
+用户：「网速数据规定 **每 300 ms–1000 ms 刷新一次，允许偏移**，**不要做很准确的实时数据**」。
+⇒ 初版把网速挂在 **30 s 电量轮询**的同一节拍上（"不另开定时器"）—— **那是错的**，
+网速会 **30 s 才动一次**。已改为**独立排程**、`REFRESH_MS = 1000`，
+并把 `[300, 1000]` 这个窗口**做成会红的判据**。
+
+### ⚠️★★ 抓出并修掉一个**产品缺陷**（不是文档问题）
+
+`NetRate.sample()` 的 `dt <= 0` 分支**只 `return null`，没有重设时刻基准** ——
+而类注释当时写着「且不更新基准」（指的是"不拿这一拍的字节数当基准"）。
+⇒ `prevAt` 冻在更早时刻，**下一拍 `dt` 被算大 ⇒ 速率偏小**，
+且**错得看起来像正常值**。由 `scripts/verify_net_rate.py` 用例 ③ 抓到，已修为 **rebase 再 return**。
+
+★ **自查**：我第一版写的 Python 镜像**与产品一起错**（同样只 return 不 rebase），
+是用例把两边同时逼出来的 ⇒ 印证既有纪律：**镜像全绿不等于产品对**。
+
+★ 另修一处**文档/实现不一致**：字节档边界一处写 `< 1000`、一处写 `< 1_000`，
+而 `1000/1024=0.976` 会被 `%.1f` 显示成 `1.0K/s`，与 `1000 B/s` **在半档处矛盾**
+⇒ 统一取 **`<= 1000`**，并在注释里写明理由。
+
+### 新增文件与判据
+
+| 文件 | 说明 |
+|---|---|
+| `.paper/plans/AU-三合一状态卡片.md` | 计划书（含 H1–H7 硬约束、§2 迁移事实表、§5 判据） |
+| `projects/.../mod-tntgo-status/.../NetRate.kt` | 速率差分（纯逻辑，**不依赖 Android 类型** ⇒ 可离线证） |
+| `projects/.../mod-tntgo-status/.../NetStatus.kt` | 连接状态，★★ **三态**（`CONNECTED`/`NONE`/`UNKNOWN`） |
+| `scripts/verify_net_rate.py` | ★ **27 条全绿 ＋ 4 条守卫全有牙**（`--teeth`） |
+
+★★ **`NetStatus` 为什么必须是三态**：缺 `ACCESS_NETWORK_STATE` 时 `activeNetwork`
+会给 **`null`**，与"真的断网"**返回值完全一样** ⇒ 合成一个「无连接」就是
+**把自己的权限缺失说成用户的网断了**。宿主 manifest 已加该权限（`normal` 级，安装即授予）。
+
+### 现状（诚实版）
+
+- ✅ **AU1**（网络层 ＋ 反例套件）、**AU2**（权限）完成
+- 🔵 **AU3** 进行中：模块骨架（`build.gradle.kts`、`settings.gradle.kts`）已建，正在编译验证
+- ⬜ AU4–AU9：**未做** —— 其中 **AU4（两个 prefs 一次性迁移）**是"猜错就静默丢数据"的一步，
+  必须"先读旧→写新→**再**记 flag"
+- ⛔ **本轮未碰** C1 正面证据（`★ 曲线被拒（走向反物理）`）；监看仍在跑，
+  **不得用本任务的绿灯冒充它**
+
+---
+
+
 
 **发布**：<https://github.com/DionysusDWI/Smartisan-Powertoys/releases/tag/v0.3.1>
 产物 `powertoys-v0.3.1-20260916.apk`（**14891619 B** ／ `05c877c70011fa02457290257ae98a654fd8fd6e0f5ba31c14dbf4dc8c5a4d8e` ／ `versionCode 4`）。

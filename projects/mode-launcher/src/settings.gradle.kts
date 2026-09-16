@@ -43,17 +43,27 @@ include(":app")
 //   这么组织只为少一套工具链；将来外部 mod 独立建工程照样能被加载。
 include(":mod-hello")
 
-// ★ TNT GO 精准电量（任务 Q2）—— 第一个「真·功能组件」
-include(":mod-tntgo-battery")
-
 // ★ 手机侧系统性能数据窗口（任务 T）—— 第一个 MOD_TARGET=phone 的组件
 include(":mod-perfmon")
 
 // ★ 实时字幕（任务 W）—— 抓音源 → 云端实时 ASR → 自己画字幕
 include(":mod-livecaption")
 
-// ★ TNT GO 亮度键（任务 AI）—— 拦 Consumer Control 的亮度键 → 发 AT+BKL
-include(":mod-tntgo-brightness")
+// ★★★★ 任务 AU：**三合一状态卡片**（亮度 ＋ 电量 ＋ 网络 → 单一悬浮窗）
+//
+// ⚠️⚠️ **`:mod-tntgo-battery` 与 `:mod-tntgo-brightness` 已在此【注销】，
+//    不是"暂时保留"** —— AU 计划 §6 风险 R4 写的"留回退路"指的是
+//    **不删源码**，而**不能**继续 `include`。原因（AU3b 实测）：
+//
+//    | 若继续 include | 后果 |
+//    |---|---|
+//    | 两个模块的类与新模块**同包同名** | `:powertoys` 合并 AAR 时**重复类**（D8 直接失败）<br/>或侥幸进包 ⇒ **同一个 Service 两份** ⇒ 装上了也**两个窗** |
+//    | 两个模块各自还有 `<service>` 申报 `action.MOD` | 宿主 `ModRegistry` **发现两个 mod** ⇒ 面板两张重复瓷贴 |
+//
+//    ⇒ ★ **回退路**是：`.backup/20260916_au3b_pre-move/`（整棵树快照）
+//      ＋ git 历史（`c943d98` 时两模块完好）。恢复 ＝ `git checkout <sha> -- <模块路径>`
+//      再把上面两行 include 加回来。**不是**靠留着 include 实现。
+include(":mod-tntgo-status")
 
 // ★ 性能探针（任务 AK）—— 从【app 身份】验证能不能调 QTI perf HAL
 //   ⚠️ 它是一个**探针**，不是产品组件；用完可以删。

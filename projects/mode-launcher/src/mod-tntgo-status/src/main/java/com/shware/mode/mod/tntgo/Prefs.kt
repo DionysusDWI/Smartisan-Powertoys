@@ -1,4 +1,4 @@
-package com.shware.mode.mod.brightness
+package com.shware.mode.mod.tntgo
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -16,7 +16,10 @@ import android.content.SharedPreferences
  */
 object Prefs {
 
-    private const val FILE = "brightness_prefs"
+    // ⚠️ 这里原来是本类的 prefs 文件名常量（指向亮度侧那个文件）。
+    //    ★ AU4 已删除 —— 本类**不再拥有自己的 prefs 文件**，
+    //      改用 [TntgoConfig] 的 `tntgo_status`（见下面「读写」一节）。
+    //      留着那个常量只会让人以为还有第二个文件。
 
     /** ★ 长按判定阈值（ms）—— 首次按下后超过它仍处于按下状态 ⇒ 判定为长按 */
     const val KEY_LONG_MS = "long_press_ms"
@@ -69,21 +72,31 @@ object Prefs {
     const val STEP_MAX = 20
 
     // ------------------------------------------------------------------ 读写
+    //
+    // ★★★ AU4：**本类不再拥有自己的 prefs 文件** —— 它与 [TntgoConfig] 共用
+    //   `tntgo_status.xml`（合并前这里是 `brightness_prefs.xml`）。
+    //
+    // ⚠️ 为什么必须合并到**一个**文件：合并后只剩**一个窗**，
+    //    而"窗口位置"在两个文件里各存过一份（本类的 `osd_x/y` 与
+    //    [TntgoConfig] 的 `ui.pos.x/y`）。两个文件 = 两份位置 = 迟早不一致。
+    //    ⇒ 位置统一由 [TntgoConfig] 管（它带三级回退链），本类只管**行为参数**。
+    //
+    // ⚠️ 回退链**不在这里实现第二遍** —— 见 [TntgoConfig.legacyInt] 的注释：
+    //    两套实现必然漂移，而漂移症状是"同一个键读出不同的值"，不报任何错。
 
-    private fun sp(ctx: Context): SharedPreferences =
-        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun sp(ctx: Context): SharedPreferences = TntgoConfig.write(ctx)
 
     fun longPressMs(ctx: Context): Int =
-        sp(ctx).getInt(KEY_LONG_MS, DEF_LONG_MS).coerceIn(LONG_MS_MIN, LONG_MS_MAX)
+        TntgoConfig.legacyInt(ctx, KEY_LONG_MS, DEF_LONG_MS).coerceIn(LONG_MS_MIN, LONG_MS_MAX)
 
     fun rate(ctx: Context): Int =
-        sp(ctx).getInt(KEY_RATE, DEF_RATE).coerceIn(RATE_MIN, RATE_MAX)
+        TntgoConfig.legacyInt(ctx, KEY_RATE, DEF_RATE).coerceIn(RATE_MIN, RATE_MAX)
 
     fun step(ctx: Context): Int =
-        sp(ctx).getInt(KEY_STEP, DEF_STEP).coerceIn(STEP_MIN, STEP_MAX)
+        TntgoConfig.legacyInt(ctx, KEY_STEP, DEF_STEP).coerceIn(STEP_MIN, STEP_MAX)
 
     fun domain(ctx: Context): String =
-        sp(ctx).getString(KEY_DOMAIN, DEF_DOMAIN).takeIf { it == DOMAIN_UI } ?: DOMAIN_BKL
+        TntgoConfig.legacyString(ctx, KEY_DOMAIN).takeIf { it == DOMAIN_UI } ?: DOMAIN_BKL
 
     fun put(ctx: Context, key: String, value: Int) {
         sp(ctx).edit().putInt(key, value).apply()

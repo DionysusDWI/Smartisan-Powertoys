@@ -1,4 +1,4 @@
-package com.shware.mode.mod.brightness
+package com.shware.mode.mod.tntgo
 
 import android.content.Context
 import android.hardware.usb.UsbDevice

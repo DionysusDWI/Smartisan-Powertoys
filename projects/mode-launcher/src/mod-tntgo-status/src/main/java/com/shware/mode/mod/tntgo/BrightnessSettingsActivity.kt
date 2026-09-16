@@ -1,4 +1,4 @@
-package com.shware.mode.mod.brightness
+package com.shware.mode.mod.tntgo
 
 import android.app.Activity
 import android.content.Intent
@@ -40,7 +40,7 @@ import java.util.concurrent.Executors
  * **两个数都不是定论。** 这个按钮直接把 1 / 100 / 500 / 1000 依次发下去再回读，
  * 用**设备自己的回声**把量程钉死。
  */
-class SettingsActivity : Activity(), BrightnessCore.Listener {
+class BrightnessSettingsActivity : Activity(), BrightnessCore.Listener {
 
     companion object {
         private const val TAG = "ModeMod/Bright"

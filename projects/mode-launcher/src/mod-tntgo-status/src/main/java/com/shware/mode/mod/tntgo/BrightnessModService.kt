@@ -1,4 +1,4 @@
-package com.shware.mode.mod.brightness
+package com.shware.mode.mod.tntgo
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -143,7 +143,7 @@ class BrightnessModService : Service(), BrightnessCore.Listener {
     //      症状是"隐藏按钮点了没反应" —— 而不会报任何错。）
     // ═══════════════════════════════════════════════════════════════════
 
-    private val layerId = "tntgo.brightness"
+    private val layerId = "tntgo.status"
     private var layerRx: android.content.BroadcastReceiver? = null
 
     private fun registerLayerControl() {
@@ -620,7 +620,7 @@ class BrightnessModService : Service(), BrightnessCore.Listener {
     private fun openSettings() {
         runCatching {
             startActivity(
-                Intent(this, SettingsActivity::class.java)
+                Intent(this, BrightnessSettingsActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.onFailure { Log.w(TAG, "打开设置失败：${it.message}") }
