@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-03（**Idea-Pills-Desktop v1 实现完成**）｜✅ 已实现
+
+- 新增桌面应用源码 [`projects/Idea-Pills-Desktop/app/`](../projects/Idea-Pills-Desktop/app/)：
+  Electron 39 + React 19 + TypeScript，覆盖 Issue #2–#18 的 17 张票。
+- 分层：纯函数 `core/`、SQLite `adapters/`、Electron 编排 `main/`、React `renderer/`；
+  唯一测试接缝为 `PlatformPort` 对应的 `RepositoryPort` 与拖出时序接口。
+- 自动化：12 个测试文件、49 条测试通过；`npm run typecheck` 与 `npm run build` 通过。
+- 手工冒烟：托盘/热区、叠层、三态编辑、附件冲突编号、提醒通知、ICS、分享菜单、批量、过滤、搜索、
+  拖动排序、长按拖出取消与粘贴载荷、语音浮窗、单实例 `--toggle`/`--record` 均有记录。
+- 新增 [`docs/20261203_验收记录_v1.md`](../projects/Idea-Pills-Desktop/docs/20261203_验收记录_v1.md)。
+- 已知限制：`Alt+Space` 可能被系统菜单或其它程序占用（失败时设置页提示）；未生成安装包；1080P/2160P 只做几何校验。
+- **依据**：规格 Issue #1、设计稿 v1.2、实测运行与测试输出。
+
+---
+
 ## 2026-09-16（任务 **AU**：**结构性合并已提交 git** ＋ **AUTH 前置验证拿到【反目标基线】**）
 
 **更新**：[AU · 三合一状态卡片](plans/AU-三合一状态卡片.md) —— 新增 **§10**（AUTH 前置验证与 AU-P1 收紧）；
