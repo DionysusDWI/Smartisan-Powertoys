@@ -15,9 +15,7 @@ import { WindowManager } from "./windows";
 import { isKeyDown, isMouseDown, keyToVk, sendPasteShortcut, VK } from "./win32";
 import { currentKeyStatus, VoiceService } from "./voice";
 import { matchUserEnv, type EnvMatch } from "../core/env";
-
-const TRAY_ICON =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAApElEQVR4nO2VUQqAIAyGrbxJVwl6Cjpq0FPQVbqJUU+GbU6DTSrY91Qo/h/bUGMURVFepsptcM4d3BBrLZlDLkgEPxGJCoThzdyzg/dhISXq0uHwHFhZJCAdnjvvVg5vhzaP63Z9T13LEfHt8K0gKxANj/0zyQsU5gcCsOfMGYCge4AcRAHgABqTqEB4eUiGQ5BAaCclkboJv/kWSIukXkNFUZQT0c9CGIHdj0sAAAAASUVORK5CYII=";
+import { APP_ICON_DATA_URL } from "./app-icon";
 
 interface DragSession {
   id: string;
@@ -123,7 +121,7 @@ export class AppController {
   }
 
   private createTray(): void {
-    const icon = nativeImage.createFromDataURL(TRAY_ICON);
+    const icon = nativeImage.createFromDataURL(APP_ICON_DATA_URL);
     let lastClickAt = 0;
     this.tray = new Tray(icon);
     this.tray.setToolTip("Idea-Pills-Desktop");

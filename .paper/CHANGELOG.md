@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-03（**Idea-Pills-Desktop v0.1.0 发布**）｜✅ 已打包
+
+- 发布分支 `release/idea-pills-desktop`；标签 `idea-pills-desktop-v0.1.0`。
+- 应用版本改为 0.1.0；新增 `electron-builder` 配置、NSIS 安装版与便携版构建脚本。
+- 产物：`IdeaPillsDesktop-0.1.0-setup.exe`（103,636,111 B）、
+  `IdeaPillsDesktop-0.1.0-portable.exe`（95,119,294 B）、源码 zip（约 316 KB）与 `SHA256SUMS.txt`。
+- 发布页：<https://github.com/DionysusDWI/Smartisan-Powertoys/releases/tag/idea-pills-desktop-v0.1.0>。
+- 安装版已静默安装/启动/卸载，便携版已启动；服务端 digest 与本地 SHA256 一致。
+- 安装包、窗口与托盘图标改用原版 `sara.png`；生成 `app/build/icon.ico` 与 `icon.png`。
+- 新增 [`RELEASING.md`](../projects/Idea-Pills-Desktop/RELEASING.md) 与
+  [`发布说明`](../projects/Idea-Pills-Desktop/docs/20261203_发布说明_v0.1.0.md)。
+- **依据**：`npm run dist:win` 实测、打包版启动与 `--toggle` 实测、exe 图标提取核对。
+
+---
+
 ## 2026-12-03（**Idea-Pills-Desktop v1 实现完成**）｜✅ 已实现
 
 - 新增桌面应用源码 [`projects/Idea-Pills-Desktop/app/`](../projects/Idea-Pills-Desktop/app/)：

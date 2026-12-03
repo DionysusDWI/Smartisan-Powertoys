@@ -1,6 +1,7 @@
-import { BrowserWindow, screen, type Display } from "electron";
+import { BrowserWindow, nativeImage, screen, type Display } from "electron";
 import { join } from "node:path";
 import type { Geometry } from "../core/geometry";
+import { APP_ICON_DATA_URL } from "./app-icon";
 import type { Settings } from "../core/types";
 import type { MainEvent, Snapshot } from "../shared/ipc";
 import { placeWindowBehind } from "./win32";
@@ -55,10 +56,12 @@ export class WindowManager {
 
   createBaseWindows(): void {
     const display = this.primaryDisplay();
+    const appIcon = nativeImage.createFromDataURL(APP_ICON_DATA_URL);
     const geometry = this.options.getGeometry();
     const work = display.workArea;
 
     this.scrim = new BrowserWindow({
+      icon: nativeImage.createFromDataURL(APP_ICON_DATA_URL),
       x: work.x,
       y: work.y,
       width: work.width,
@@ -79,6 +82,7 @@ export class WindowManager {
     this.load(this.scrim, "scrim");
 
     this.panel = new BrowserWindow({
+      icon: nativeImage.createFromDataURL(APP_ICON_DATA_URL),
       x: work.x + work.width - geometry.panelWidth,
       y: work.y,
       width: geometry.panelWidth,
@@ -105,6 +109,7 @@ export class WindowManager {
     this.load(this.panel, "panel");
 
     this.hotzone = new BrowserWindow({
+      icon: nativeImage.createFromDataURL(APP_ICON_DATA_URL),
       x: work.x + work.width - geometry.hotzoneWidth,
       y: work.y,
       width: geometry.hotzoneWidth,
@@ -235,6 +240,7 @@ export class WindowManager {
     this.suppressBlur(500);
     if (this.panelOpen) this.hidePanel(true);
     this.settingsWindow = new BrowserWindow({
+      icon: nativeImage.createFromDataURL(APP_ICON_DATA_URL),
       width: 480,
       height: 560,
       resizable: false,
@@ -264,6 +270,7 @@ export class WindowManager {
       this.bubbleWindow = null;
     }
     this.bubbleWindow = new BrowserWindow({
+      icon: nativeImage.createFromDataURL(APP_ICON_DATA_URL),
       x: Math.round(x),
       y: Math.round(y),
       width: Math.max(40, Math.round(payload.width)),
@@ -317,6 +324,7 @@ export class WindowManager {
     const width = Math.round(260 * geometry.scale);
     const height = Math.round(44 * geometry.scale);
     this.recorderWindow = new BrowserWindow({
+      icon: nativeImage.createFromDataURL(APP_ICON_DATA_URL),
       x: work.x + work.width - width - 24,
       y: work.y + work.height - height - 24,
       width,
